@@ -35,7 +35,7 @@ function prizes(){return mode===-1?cash:[5,10,25,50,75,100]}function secured(){r
 function start(){player=$('player').value.trim()||'Участник';round=[];reserve=[];for(let d=1;d<=3;d++){if(mode===-1){let layer=[];cats.forEach(c=>{let pool=fresh(bank.filter(q=>q.c===c&&q.d===d));layer.push(prep(pool[0]));reserve.push(...pool.slice(1))});round.push(...shuffle(layer))}else{let pool=fresh(bank.filter(q=>q.c===cats[mode]&&q.d===d));round.push(...pool.slice(0,2).map(prep));reserve.push(...pool.slice(2))}}clearTimeout(lockTimer);idx=0;used=[];active=true;show('game');newQuestion(true)}
 function show(id){['menu','game','end'].forEach(x=>$(x).classList.toggle('hidden',x!==id));window.scrollTo(0,0)}
 function home(force=false){if(active&&!force&&!window.confirm('Прервать текущую игру без сохранения?'))return;active=false;clearTimeout(lockTimer);closeDialog();show('menu');records();tune()}
-function newQuestion(first){setMood(null);tone(first?'start':'question');tuneLater(first?2300:700);mark(round[idx]);chosen=-1;removed=[];phase='select';$('feedback').textContent='Выберите вариант и подтвердите окончательный ответ.';render()}
+function newQuestion(first){setMood(null);tone(first?'start':'question');tuneLater(first?2900:900);mark(round[idx]);chosen=-1;removed=[];phase='select';$('feedback').textContent='Выберите вариант и подтвердите окончательный ответ.';render()}
 function toggleLadder(){let expanded=$('ladderPanel').classList.toggle('expanded');$('ladderToggle').setAttribute('aria-expanded',String(expanded));$('ladderArrow').textContent=expanded?'▴':'▾'}
 function render(){let q=round[idx],p=prizes();$('who').textContent=player;$('category').textContent=q.c+' · '+['','Разминка','Основной раунд','Высшая лига'][q.d];$('step').textContent=`Вопрос ${idx+1} из ${round.length} · В банке ${earned()} ₽`;$('stake').textContent=current()+' ₽';$('progress').style.width=((idx+1)/p.length*100)+'%';$('question').textContent=q.q;$('answers').replaceChildren();q.opts.forEach((s,j)=>{let b=document.createElement('button');b.className='answer'+(removed.includes(j)?' blank':'')+((phase==='correct'||phase==='wrong')&&j===q.correct?' right':phase==='wrong'&&j===chosen?' wrong':chosen===j?(phase==='locked'?' selected locked':' selected'):'');let letter=document.createElement('span');letter.textContent='ABCD'[j]+':';let label=document.createElement('div');label.textContent=s;b.append(letter,label);b.disabled=phase!=='select'||removed.includes(j);b.onclick=()=>{chosen=j;tone('select');render()};$('answers').append(b)});for(let i=0;i<4;i++)$('h'+i).disabled=used.includes(i)||phase!=='select';$('confirm').classList.toggle('hidden',phase!=='select');$('confirm').disabled=chosen<0;$('next').classList.toggle('hidden',phase==='select'||phase==='locked');$('next').textContent=phase==='wrong'?'Показать результат →':idx===round.length-1?'Получить 100 ₽ →':'Следующий вопрос →';$('take').classList.toggle('hidden',phase!=='select');$('take').textContent='Забрать '+earned()+' ₽';$('ladder').replaceChildren();for(let j=p.length-1;j>=0;j--){let r=document.createElement('div');let safe=mode===-1?[4,9].includes(j):[1,3].includes(j);r.className='rung'+(safe?' safe':'')+(j===idx?' current':'')+(j<idx?' passed':'');r.innerHTML=`<span>${j+1}</span><i>${safe?'◆':''}</i><b>${p[j]} ₽</b>`;$('ladder').append(r)}$('safe').textContent='Несгораемая сумма: '+secured()+' ₽';$('mobileSafe').textContent=$('safe').textContent}
 function confirmAnswer(){if(phase!=='select'||chosen<0)return;phase='locked';$('feedback').textContent='Ответ принят. Внимание…';render();if(!sound)return reveal();tone('lock');tune();clearTimeout(lockTimer);lockTimer=setTimeout(reveal,2000+round[idx].d*500)}
@@ -44,7 +44,7 @@ function advance(){if(phase==='wrong')return finish('lost');if(phase!=='correct'
 function hint(n){if(used.includes(n)||phase!=='select')return;used.push(n);let q=round[idx];if(n===0){removed=shuffle([0,1,2,3].filter(j=>j!==q.correct)).slice(0,2);if(removed.includes(chosen))chosen=-1;$('feedback').textContent='Оптимизация бюджета: два лишних ответа сокращены.'}if(n===1){votes=[0,0,0,0];openDialog('Коллективная ответственность','<p>Ведущий отмечает голоса коллег. Никаких выдуманных процентов!</p><div class="vote" id="vote"></div><p id="voteTotal"></p>');voteRender()}if(n===2){openDialog('Согласование с руководителем','<p>Передайте микрофон руководителю или выбранному коллеге.</p><div class="stake" id="countdown">30</div><button id="timerStart" onclick="startTimer()">Запустить 30 секунд</button>')}if(n===3){let candidates=reserve.filter(x=>x.d===q.d&&x.c===q.c);if(!candidates.length)candidates=reserve.filter(x=>x.d===q.d);let x=fresh(candidates)[0];if(x){reserve=reserve.filter(y=>y!==x);round[idx]=prep(x);mark(round[idx]);chosen=-1;removed=[];$('feedback').textContent='Обновление базы установлено. Новый вопрос той же сложности.'}else{$('feedback').textContent='Нет резервного вопроса.';used=used.filter(x=>x!==n)}}tone('hint');render()}
 function voteRender(){let v=$('vote');v.replaceChildren();let total=votes.reduce((a,b)=>a+b,0);votes.forEach((n,j)=>{let b=document.createElement('button');b.disabled=removed.includes(j);b.innerHTML=`${'ABCD'[j]}<b>${total?Math.round(100*n/total):0}%</b>${n} голос.`;b.onclick=()=>{votes[j]++;tone('select');voteRender()};v.append(b)});$('voteTotal').textContent='Всего голосов: '+total}
 function openDialog(title,body){$('dialogTitle').textContent=title;$('dialogBody').innerHTML=body;$('dialog').showModal()}function closeDialog(){clearInterval(timer);timer=null;if($('dialog').open)$('dialog').close()}$('dialog').addEventListener('close',()=>{clearInterval(timer);timer=null});function startTimer(){if(timer)return;let t=30;$('timerStart').disabled=true;timer=setInterval(()=>{t--;let el=$('countdown');if(el)el.textContent=t;if(t<=0){clearInterval(timer);timer=null;tone('gong')}else tone(t<=5?'tock':'tick')},1000)}
-function finish(kind){if(!active)return;let amount=kind==='won'?100:kind==='quit'?earned():secured();active=false;let q=round[idx];$('endTitle').textContent=kind==='won'?'Победа • статус присвоен':kind==='quit'?'Выигрыш зафиксирован':'Игра окончена';$('endName').textContent=kind==='won'?player+' — СТОРУБЛЕОНЕР!':player;$('endMoney').textContent=amount+' ₽';$('endText').textContent=kind==='won'?'Поздравляем! Актуализации не подлежит.':kind==='lost'?'Правильный ответ: '+q.a+'. '+q.e:'Вы забрали накопленный выигрыш.';let r=getRecords();r.push({player,amount,mode:mode===-1?'Большая игра':cats[mode],date:new Date().toLocaleString('ru-RU')});try{localStorage.setItem('storubleoner2026',JSON.stringify(r.slice(-100)))}catch{}show('end');setMood(null);tone(kind==='won'?'win':kind==='quit'?'take':'over');tuneLater(kind==='won'?6500:3500)}
+function finish(kind){if(!active)return;let amount=kind==='won'?100:kind==='quit'?earned():secured();active=false;let q=round[idx];$('endTitle').textContent=kind==='won'?'Победа • статус присвоен':kind==='quit'?'Выигрыш зафиксирован':'Игра окончена';$('endName').textContent=kind==='won'?player+' — СТОРУБЛЕОНЕР!':player;$('endMoney').textContent=amount+' ₽';$('endText').textContent=kind==='won'?'Поздравляем! Актуализации не подлежит.':kind==='lost'?'Правильный ответ: '+q.a+'. '+q.e:'Вы забрали накопленный выигрыш.';let r=getRecords();r.push({player,amount,mode:mode===-1?'Большая игра':cats[mode],date:new Date().toLocaleString('ru-RU')});try{localStorage.setItem('storubleoner2026',JSON.stringify(r.slice(-100)))}catch{}show('end');setMood(null);tone(kind==='won'?'win':kind==='quit'?'take':'over');tuneLater(kind==='won'?7800:3700)}
 function getRecords(){try{return JSON.parse(localStorage.getItem('storubleoner2026')||'[]')}catch{return []}}function records(){let el=$('records');el.replaceChildren();let r=getRecords().sort((a,b)=>b.amount-a.amount);if(!r.length){el.textContent='Пока здесь никого. Станьте первым!';return}r.slice(0,15).forEach((x,i)=>{let row=document.createElement('div');row.className='record';let n=document.createElement('span');n.textContent=`${i+1}. ${x.player} · ${x.mode}`;let s=document.createElement('b');s.className='gold';s.textContent=x.amount+' ₽';row.append(n,s);el.append(row)})}function clearRecords(){if(confirm('Удалить все сохранённые результаты?')){try{localStorage.removeItem('storubleoner2026')}catch{}records()}}
 /* ===== Музыка и звуки: собственная композиция, синтезируется в браузере (Web Audio) ===== */
 let musicOn=true,out,busM,busS,rev,noiseBuf,mood=null,laterTimer=null,lockTimer=null;
@@ -53,7 +53,7 @@ function audio(){
  if(!ctx){
   ctx=new (window.AudioContext||window.webkitAudioContext)();
   let comp=ctx.createDynamicsCompressor();out=ctx.createGain();out.gain.value=.8;out.connect(comp);comp.connect(ctx.destination);
-  busM=ctx.createGain();busM.gain.value=.55;busM.connect(out);busS=ctx.createGain();busS.gain.value=.8;busS.connect(out);
+  busM=ctx.createGain();busM.gain.value=.95;busM.connect(out);busS=ctx.createGain();busS.gain.value=.8;busS.connect(out);
   let n=ctx.sampleRate*2|0;noiseBuf=ctx.createBuffer(1,n,ctx.sampleRate);let d=noiseBuf.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
   let ir=ctx.createBuffer(2,n,ctx.sampleRate);for(let c=0;c<2;c++){let x=ir.getChannelData(c);for(let i=0;i<n;i++)x[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)}
   rev=ctx.createConvolver();rev.buffer=ir;let rg=ctx.createGain();rg.gain.value=.5;rev.connect(rg);rg.connect(out);
@@ -72,21 +72,45 @@ function drum(bus,t,v=.5,f0=110,f1=42,d=.28){let o=ctx.createOscillator(),g=ctx.
 function hiss(bus,t,d,v,from,to,a=.01){let s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=noiseBuf;s.loop=true;f.type='bandpass';f.Q.value=.9;f.frequency.setValueAtTime(from,t);f.frequency.exponentialRampToValueAtTime(to,t+d);env(g,t,d,v,a);s.connect(f);f.connect(g);g.connect(bus);s.start(t);s.stop(t+d+.05)}
 const chord=(bus,ms,t,d,o)=>ms.forEach(m=>note(bus,m,t,d,o));
 
-/* Фоновые темы: шаг = восьмая доля */
+/* Инструменты «оркестра» */
+function lfo(param,t,d,rate,depth){let o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=rate;g.gain.value=depth;o.connect(g);g.connect(param);o.start(t);o.stop(t+d+.05)}
+function send(node,bus,wet){node.connect(bus);let w=ctx.createGain();w.gain.value=wet;node.connect(w);w.connect(rev)}
+function strings(bus,m,t,d,v=.03,{a=.4,cut=1800,trem=0,to=null}={}){
+ let f=ctx.createBiquadFilter(),g=ctx.createGain(),q=ctx.createGain();f.type='lowpass';f.frequency.value=cut;env(g,t,d,v,Math.min(a,d*.5));
+ for(let c of [-11,1,12]){let o=ctx.createOscillator();o.type='sawtooth';o.detune.value=c;o.frequency.setValueAtTime(hz(m),t);if(to!==null)o.frequency.exponentialRampToValueAtTime(hz(to),t+d);o.connect(f);o.start(t);o.stop(t+d+.05)}
+ if(trem){q.gain.value=.65;lfo(q.gain,t,d,trem,.35)}f.connect(q);q.connect(g);send(g,bus,.5)}
+function choir(bus,m,t,d,v=.05,a=.8){
+ let g=ctx.createGain();env(g,t,d,v,Math.min(a,d*.5));let bands=[[620,1],[1050,.6],[2600,.25]].map(([fr,k])=>{let b=ctx.createBiquadFilter(),h=ctx.createGain();b.type='bandpass';b.frequency.value=fr;b.Q.value=5;h.gain.value=k*2;b.connect(h);h.connect(g);return b});
+ for(let c of [-9,8]){let o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=hz(m);o.detune.value=c;lfo(o.detune,t,d,5+c/20,11);bands.forEach(b=>o.connect(b));o.start(t);o.stop(t+d+.05)}
+ send(g,bus,1)}
+function brass(bus,m,t,d,v=.06){
+ let f=ctx.createBiquadFilter(),g=ctx.createGain();f.type='lowpass';f.Q.value=1.5;f.frequency.setValueAtTime(350,t);f.frequency.exponentialRampToValueAtTime(3000,t+Math.min(.09,d*.4));f.frequency.exponentialRampToValueAtTime(1100,t+d);env(g,t,d,v,.025);
+ for(let c of [-6,6]){let o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=hz(m);o.detune.value=c;o.connect(f);o.start(t);o.stop(t+d+.05)}f.connect(g);send(g,bus,.5)}
+function timp(bus,m,t,v=.5,d=.9){
+ let o=ctx.createOscillator(),g=ctx.createGain();o.frequency.setValueAtTime(hz(m)*1.6,t);o.frequency.exponentialRampToValueAtTime(hz(m),t+.06);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);send(g,bus,.35);o.start(t);o.stop(t+d+.05);hiss(bus,t,.05,v*.18,900,300,.003)}
+function roll(bus,m,t,d,v0,v1){let n=Math.round(d*14);for(let i=0;i<n;i++)timp(bus,m,t+i*d/n,v0+(v1-v0)*i/n,.3)}
+const tutti=(fn,bus,ms,...r)=>ms.forEach(m=>fn(bus,m,...r));
+
+/* Фоновые темы: шаг = восьмая доля. Мелодии собственные */
 const MOODS={
- menu:()=>{const pr=[[50,57,62,65],[46,53,58,62],[43,50,58,62],[45,52,57,61]],arp=[0,2,3,2,1,3,2,3];return {bpm:88,step(b,s,t,e){let c=pr[(s>>3)%4],k=s%8;
-  if(k===0){chord(b,c.slice(1),t,e*8.2,{v:.035,a:.5,cut:900,wet:.5});note(b,c[0]-12,t,e*7,{v:.13,type:'triangle',det:3,cut:500})}
-  note(b,c[arp[k]]+12,t,e*1.6,{v:.035,type:'triangle',det:4,cut:2600,wet:.6});if(k===6)note(b,c[0]-12,t,e*1.6,{v:.09,type:'triangle',det:0,cut:500})}}},
- think:(n,lv)=>{const r=36+n%5+(lv-1)*2;return {bpm:92+lv*12,step(b,s,t,e){let k=s%16,bar=(s>>4)%4;
-  note(b,r+(k===14&&bar%2?1:0),t,e*.8,{v:k%4===0?.13:.07,cut:520+lv*160,det:5});                       /* пульс баса */
-  if(k%8===0){drum(b,t,.34,85,40,.22);drum(b,t+e*.7,.2,75,38,.2)}                                       /* сердце */
-  if(k===0)chord(b,[[r+24,r+27],[r+24,r+28-(lv>1?0:1)],[r+25,r+31],[r+23,r+30]][bar],t,e*16.5,{v:.024+lv*.006,a:1.1,cut:1100+lv*300,wet:.7});
-  if(k===6||k===10&&bar%2)note(b,r+36+[0,3,7,6][bar],t,e*3,{v:.03,type:'sine',det:3,cut:5000,wet:1});    /* капли */
-  if(lv>1&&k%2===1)hiss(b,t,.045,.03,7000,5000,.004);
-  if(lv>2&&k%4===2)note(b,r+12+[0,1,3,1][bar],t,e*.5,{v:.06,cut:900})}}},
- lock:(n,lv)=>{const r=38+n%5+lv;return {bpm:240,step(b,s,t,e){let up=Math.min(12,s>>2);
-  note(b,r+24+up,t,e*.75,{v:.05,cut:1800,wet:.4});note(b,r+30+up,t+e/2,e*.7,{v:.035,cut:1800,wet:.4});
-  drum(b,t,.12+Math.min(.25,s*.012),95,50,.12);if(s%4===0)note(b,r,t,e*4,{v:.16,cut:420})}}}
+ menu:()=>{const pr=[[38,57,62,65],[34,58,62,65],[43,55,58,62],[33,57,61,64]],mel=[[0,74,3],[3,72,1],[4,69,4],[8,70,3],[11,74,1],[12,77,4],[16,74,2],[18,70,2],[20,67,4],[24,69,3],[27,73,1],[28,76,4]];return {bpm:104,step(b,s,t,e){
+  let c=pr[(s>>3)%4],k=s%8,pass=(s>>5)%4;
+  if(k===0){tutti(strings,b,c.slice(1),t,e*8.3,.02,{cut:1500});timp(b,c[0],t,.4);if(pass%2)choir(b,c[3]+12,t,e*8,.04)}
+  if(k===6)timp(b,c[0],t,.2);if(k===7)timp(b,c[0],t,.26);
+  note(b,c[0]+[0,12,7,12,0,12,7,12][k],t,e*.7,{v:.07,cut:700,det:6});
+  if(pass>1)for(let [at,m,l] of mel)if(at===s%32)brass(b,m-12,t,e*l*.95,.05)}}},
+ think:(n,lv)=>{const r=36+n%5+(lv-1)*2;return {bpm:88+lv*14,step(b,s,t,e){let k=s%16,bar=(s>>4)%4;
+  if(k===0){strings(b,r,t,e*16.6,.05,{a:.8,cut:420+lv*120});strings(b,r+7,t,e*16.6,.03,{a:.8,cut:600+lv*150});
+   tutti(strings,b,[[r+24,r+27],[r+24,r+29],[r+25,r+29],[r+23,r+26]][bar],t,e*16.6,.013+lv*.004,{a:1.2,cut:1300+lv*400,trem:lv>1?9+lv:0});
+   if(bar%2||lv>2)choir(b,[r+31,r+32,r+32,r+30][bar],t+e*2,e*13,.03+lv*.01,1.6)}
+  if(k%8===0){timp(b,r,t,.36);timp(b,r,t+e*.75,.22)}                                                      /* сердцебиение */
+  if(k%2===0)note(b,r+60-(k%4?5:0),t,.035,{v:.018+lv*.005,type:'square',det:0,cut:5000,a:.002});         /* часы */
+  if(bar%2===0&&(k===4||k===5||k===6))note(b,r+36+[0,3,2][k-4],t,e*(k===6?5:1.2),{v:.035,type:'triangle',det:3,cut:4000,wet:1});
+  if(lv>1)note(b,r+12+[0,0,3,0,0,0,2,0][s%8],t,e*.6,{v:.03+lv*.012,cut:500+lv*200,det:7});
+  if(lv>2&&k===14)roll(b,r,t,e*2,.08,.3)}}},
+ lock:(n,lv)=>{const r=38+n%5+lv;return {bpm:120,step(b,s,t,e){
+  if(s===0){strings(b,r,t,5,.08,{a:.1,cut:700});tutti(strings,b,[r+24,r+25,r+30],t,4.5,.022,{a:2.2,cut:3200,trem:13});strings(b,r+36,t,4.5,.014,{a:2.5,cut:4000,trem:14,to:r+43});choir(b,r+24,t,4.5,.07,2.2)}
+  timp(b,r,t,.2+Math.min(.3,s*.022),.5);if(s>5)timp(b,r,t+e/2,.18+Math.min(.25,(s-5)*.03),.4)}}}
 };
 function stopMood(){if(!mood)return;let m=mood;mood=null;clearInterval(m.loop);let t=ctx.currentTime;m.g.gain.cancelScheduledValues(t);m.g.gain.setValueAtTime(m.g.gain.value,t);m.g.gain.linearRampToValueAtTime(0,t+.35);setTimeout(()=>m.g.disconnect(),500)}
 function setMood(name){
@@ -104,16 +128,16 @@ function tuneLater(ms){clearTimeout(laterTimer);laterTimer=setTimeout(tune,ms)}
 const BRASS={v:.09,cut:2400,a:.02,wet:.4};
 const SFX={
  select:(b,t)=>{note(b,74,t,.12,{v:.1,type:'triangle',det:0,cut:4000});note(b,81,t+.05,.14,{v:.07,type:'triangle',det:0,cut:4000})},
- question:(b,t)=>{hiss(b,t,.7,.16,4500,300,.05);note(b,62,t,.8,{v:.08,to:38,cut:1300,wet:.4});drum(b,t+.55,.6,120,38,.6)},
- start:(b,t)=>{hiss(b,t,.9,.14,300,6000,.6);[[38,50,57],[41,53,60],[43,55,62]].forEach((c,i)=>{chord(b,c,t+.1+i*.3,.28,BRASS);drum(b,t+.1+i*.3,.5)});chord(b,[38,50,57,62,65,69],t+1,1.5,{...BRASS,v:.07});drum(b,t+1,.8,130,36,.9);hiss(b,t+1,1.3,.1,7000,3000)},
- lock:(b,t)=>{drum(b,t,.8,130,36,.8);chord(b,[38,44,50],t,.9,{v:.1,cut:900,wet:.5})},
- correct:(b,t)=>{[62,66,69].forEach((m,i)=>note(b,m,t+i*.1,.16,BRASS));chord(b,[50,62,66,69,74],t+.32,1.4,{...BRASS,v:.07});drum(b,t+.32,.6);hiss(b,t+.32,.9,.07,8000,4000)},
- safe:(b,t)=>{[62,66,69,74,69,74].forEach((m,i)=>note(b,m,t+i*.12,.18,BRASS));chord(b,[43,55,59,62,67],t+.78,.55,{...BRASS,v:.07});chord(b,[45,57,61,64,69],t+1.35,.55,{...BRASS,v:.07});chord(b,[38,50,62,66,69,74],t+1.95,2.2,{...BRASS,v:.07});[.78,1.35,1.95].forEach(x=>drum(b,t+x,.7,130,38,.5));hiss(b,t+1.95,1.8,.1,8000,3000)},
- wrong:(b,t)=>{drum(b,t,.9,120,30,1.1);chord(b,[50,51,56],t,.5,{v:.09,cut:1100,wet:.5});[56,53,50,44].forEach((m,i)=>note(b,m,t+.45+i*.24,.34,{v:.11,cut:1000,wet:.5}));note(b,38,t+1.4,1.6,{v:.15,to:31,cut:600,wet:.5})},
+ question:(b,t)=>{timp(b,38,t,.7,1.4);tutti(strings,b,[50,57,62],t,1.1,.035,{a:.03,cut:2200});brass(b,50,t,.7,.07);hiss(b,t,.6,.08,5000,500,.02)},
+ start:(b,t)=>{roll(b,38,t,.9,.08,.4);hiss(b,t,1,.1,400,7000,.8);[[50,57,62],[53,60,65],[51,58,63]].forEach((c,i)=>{tutti(brass,b,c,t+.95+i*.26,.24,.06);timp(b,c[0]-12,t+.95+i*.26,.5,.4)});tutti(brass,b,[50,57,62,65,69],t+1.75,1.4,.05);tutti(choir,b,[62,69],t+1.75,1.7,.07,.1);timp(b,38,t+1.75,.8,1.6);hiss(b,t+1.75,1.4,.1,8000,3000)},
+ lock:(b,t)=>{timp(b,36,t,.9,1.6);tutti(brass,b,[38,45,51],t,.8,.08);hiss(b,t,.5,.08,3000,400)},
+ correct:(b,t)=>{[57,62,66].forEach((m,i)=>brass(b,m,t+i*.11,.15,.08));tutti(brass,b,[50,57,62,66,69],t+.36,1.3,.05);tutti(strings,b,[62,69,74],t+.36,1.7,.025,{a:.05,cut:3500});timp(b,38,t+.36,.7,1.3);hiss(b,t+.36,1,.07,8000,4000)},
+ safe:(b,t)=>{[57,62,66,69].forEach((m,i)=>brass(b,m,t+i*.12,.16,.08));[[46,58,62,65],[48,60,64,67],[50,62,66,69]].forEach((c,i)=>{let x=t+.6+i*.55,d=i>1?2.4:.55;tutti(brass,b,c,x,d,.055);tutti(strings,b,c.slice(1).map(m=>m+12),x,d,.022,{a:.05,cut:3500});timp(b,c[0]-12,x,.7,1.2)});tutti(choir,b,[69,74],t+1.7,2.4,.07,.15);hiss(b,t+1.7,1.8,.1,8000,3000)},
+ wrong:(b,t)=>{timp(b,33,t,.9,2);tutti(brass,b,[45,50,51],t,.7,.08);[[57,60],[56,59],[53,56],[50,53]].forEach((c,i)=>tutti(strings,b,c,t+.6+i*.32,i>2?1.9:.4,.045,{a:.04,cut:1500}));strings(b,38,t+1.5,1.8,.09,{a:.1,cut:600,to:33});choir(b,57,t+1.5,1.8,.06,.4);timp(b,33,t+1.56,.6,1.6)},
  hint:(b,t)=>{[69,76,72,79].forEach((m,i)=>note(b,m,t+i*.07,.3,{v:.07,type:'triangle',cut:5000,wet:.7}));hiss(b,t,.4,.06,1000,7000,.2)},
  take:(b,t)=>{[[50,57,62,66],[43,55,59,62],[50,57,62,66]].forEach((c,i)=>chord(b,c,t+i*.42,i>1?1.6:.4,{...BRASS,v:.07}));drum(b,t+.84,.6)},
- over:(b,t)=>{[[50,57,62,65],[46,53,58,62],[38,50,57,62]].forEach((c,i)=>chord(b,c,t+i*.6,i>1?2:.65,{v:.06,a:.08,cut:1000,wet:.6}))},
- win:(b,t)=>{[62,62,62,66,69,66,69,74].forEach((m,i)=>note(b,m,t+[0,.14,.28,.42,.7,.98,1.12,1.4][i],.26,{...BRASS,v:.11}));[[43,55,59,62,71],[45,57,61,64,73],[47,59,62,66,74],[43,55,62,67,71],[45,57,64,69,73]].forEach((c,i)=>{chord(b,c,t+1.8+i*.5,.5,{...BRASS,v:.065});drum(b,t+1.8+i*.5,.65)});chord(b,[38,50,57,62,66,69,74,78],t+4.3,2.6,{...BRASS,v:.06});drum(b,t+4.3,.9,140,34,1.2);hiss(b,t+4.3,2.2,.12,9000,3000);for(let i=0;i<14;i++)note(b,[74,78,81,86][i%4]+(i>7?12:0),t+4.4+i*.11,.3,{v:.035,type:'triangle',cut:8000,wet:.8})},
+ over:(b,t)=>{[[50,57,62,65],[46,58,62,65],[38,57,62,66]].forEach((c,i)=>{tutti(strings,b,c,t+i*.7,i>1?2.3:.8,.035,{a:.12,cut:1500});timp(b,c[0]-(i>1?0:12),t+i*.7,.4)});choir(b,69,t+1.4,2.2,.06,.4)},
+ win:(b,t)=>{roll(b,38,t,1,.1,.45);hiss(b,t,1,.1,400,8000,.8);[[0,62,1],[1,66,1],[2,69,1],[3,74,3],[6,71,1],[7,73,1],[8,74,4]].forEach(([k,m,l])=>{brass(b,m,t+1+k*.17,l*.17,.1);brass(b,m-12,t+1+k*.17,l*.17,.06)});[[43,59,62,67],[46,58,62,65],[48,60,64,67],[50,62,66,69]].forEach((c,i)=>{let x=t+3.1+i*.55,d=i>2?3:.55;tutti(brass,b,c,x,d,.05);tutti(strings,b,c.slice(1).map(m=>m+12),x,d,.022,{a:.04,cut:4000});timp(b,c[0]-12,x,.75,1.3)});tutti(choir,b,[66,69,74],t+4.75,3,.06,.1);hiss(b,t+4.75,2.4,.12,9000,3000);for(let i=0;i<14;i++)note(b,[74,78,81,86][i%4]+(i>7?12:0),t+4.8+i*.11,.3,{v:.03,type:'triangle',cut:8000,wet:.8})},
  tick:(b,t)=>note(b,86,t,.05,{v:.09,type:'square',det:0,cut:3500}),
  tock:(b,t)=>{note(b,81,t,.09,{v:.13,type:'square',det:0,cut:3500});drum(b,t,.4,90,45,.2)},
  gong:(b,t)=>{[38,45.3,51.8,57.1].forEach(m=>note(b,m,t,2.4,{v:.11,type:'sine',a:.004,det:4,cut:3000,wet:.8}));drum(b,t,.7,110,40,.7)}
